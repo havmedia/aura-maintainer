@@ -86,11 +86,26 @@ aura-maintainer change_domain NEW_DOMAIN
 
 ### Refresh Environment
 
-Copys the live database and filestore to the desired environment. The database gets escaped.
+Copies the live database and filestore to the desired environment (e.g. `pre`). Run it in the project folder
+(`/opt/odoo`), it takes a while for big databases (use `screen`).
 
 ```sh
-aura-maintainer refresh-env ENVIRONMENT
+aura-maintainer refresh-enviroment ENVIRONMENT [--sync-src] [--jobs 4]
 ```
+
+Steps:
+1. Dump the live database. The environment keeps running until the dump is done.
+2. Stop the environment. With `--sync-src` back up `volumes/<env>/src` to `backups/` and replace it with
+   `volumes/live/src`, so code and database versions match.
+3. Drop the old database (`dropdb --force`, open connections e.g. of a postgres exporter are terminated) and restore
+   the dump with `pg_restore --jobs`. Errors of pg_restore are shown but do not abort, the restore is verified by
+   comparing the number of tables with live instead. If it does not match, the environment stays stopped.
+4. Escape the database: delete mail servers, deactivate crons, cancel open queue jobs, payment providers to test mode,
+   shipping connectors out of production mode, new `database.uuid`, `web.base.url` of the environment,
+   `database.is_neutralized`.
+5. Run `refresh_<env>.sql` from the project folder if it exists (psql, stops at the first error). Put project specific
+   escaping there, e.g. API keys of integrations or website domains.
+6. Copy the filestore and start the environment (`docker compose start`, the container is not recreated).
 
 ### Manage Dev Environments
 
