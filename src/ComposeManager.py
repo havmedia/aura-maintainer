@@ -83,6 +83,16 @@ class ComposeManager:
             raise
 
     @staticmethod
+    def start(services: list):
+        """Start existing (stopped) containers without recreating them. Falls back to `up` if they do not exist."""
+        try:
+            subprocess.check_call(['docker', 'compose', 'start'] + list(services))
+            click.echo("Services started successfully.")
+            return True
+        except subprocess.CalledProcessError:
+            return ComposeManager.up(services)
+
+    @staticmethod
     def stop(services: Union[bool, list] = False):
         if services:
             # Only sop the services specified

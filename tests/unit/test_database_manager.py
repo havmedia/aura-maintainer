@@ -58,6 +58,17 @@ class TestFromDump:
         assert new_db_manager.name == 'new_db'
 
     @patch('subprocess.run')
+    def test_from_dump_keeps_restore_errors(self, mock_run):
+        # pg_restore exits with 1 on harmless errors, this must not abort the restore
+        mock_run.return_value = MagicMock(returncode=1, stderr='permission denied to create extension')
+
+        new_db_manager = DatabaseManager.from_dump('new_db', 'user', 'password', '/path/to/dump', jobs=4)
+
+        assert new_db_manager.restore_errors == 'permission denied to create extension'
+        restore_call = [c for c in mock_run.call_args_list if 'pg_restore' in ' '.join(c.args[0])][0]
+        assert '--jobs=4' in restore_call.args[0][-1]
+
+    @patch('subprocess.run')
     def test_from_dump_already_exists(self, mock_run):
         # Mock subprocess
         mock_run.return_value = MagicMock(returncode=0)
